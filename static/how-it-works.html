@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assetora · How the Onboarding Agent works</title>
+<link rel="icon" type="image/jpeg" href="/static/assetora-mark.jpg">
+<link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&f[]=chillax@500,600,700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f5f7f5;--panel:#fff;--ink:#102b22;--muted:#6b7c74;
+    --mint:#45d37f;--mint-soft:#e6faee;--green:#00a86b;--purple:#7362eb;--purple-soft:#edeafc;
+    --amber:#b9790a;--red:#c4181f;--forest:#102b22;--forest-2:#17382b;
+    --line:#e3e9e4;--line-strong:#cdd8d0;
+    --head:"Chillax",-apple-system,"system-ui","Segoe UI",Roboto,sans-serif;
+    --body:"Switzer",-apple-system,"system-ui","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--body);background:var(--bg);color:var(--ink);font-size:16px;line-height:1.68;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:var(--head);letter-spacing:-.015em;font-weight:600}
+  a{color:var(--green)}
+  header.bar{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:9px;padding:12px 24px}
+  header.bar img{height:26px;align-self:center}
+  .ops-label{font-family:var(--head);font-weight:500;font-size:1.05rem;color:var(--green)}
+  .wrap{max-width:820px;margin:0 auto;padding:30px 18px 70px}
+  h1{font-size:1.8rem;margin:0 0 4px}
+  .lead{color:var(--muted);margin:0 0 10px}
+  h2{font-size:1.3rem;margin:36px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
+  h3{font-size:1.05rem;margin:22px 0 6px}
+  code{background:var(--mint-soft);color:var(--forest-2);padding:2px 7px;border-radius:5px;font:13.5px ui-monospace,Menlo,monospace}
+  pre{background:var(--forest);color:#e7f3ec;padding:16px;border-radius:12px;overflow:auto;font:13px/1.55 ui-monospace,Menlo,monospace}
+  pre code{background:none;color:inherit;padding:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0;box-shadow:0 6px 20px rgba(16,43,34,.05)}
+  .panel.accent{border-left:4px solid var(--mint)}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+  .node{background:#fff;border:1px solid var(--line-strong);border-radius:10px;padding:9px 13px;font-family:var(--head);font-weight:600;font-size:.85rem}
+  .node.ai{background:var(--mint-soft);border-color:var(--mint);color:var(--green)}
+  .arrow{color:var(--mint);font-weight:700}
+  .tag{display:inline-block;font-family:var(--head);font-size:.68rem;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--purple-soft);color:var(--purple);vertical-align:middle}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.9rem}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-family:var(--head);font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em}
+  .back{font-family:var(--head);font-weight:600;font-size:.88rem}
+  ul li,ol li{margin:5px 0}
+  .lede-box{background:var(--mint-soft);border:1px solid #bfe6d1;border-radius:14px;padding:16px 20px;margin:16px 0}
+  .lede-box b{font-family:var(--head)}
+  .pill{font-family:var(--head);font-size:.64rem;font-weight:600;padding:3px 8px;border-radius:6px;letter-spacing:.03em;white-space:nowrap}
+  .pill.PASS{color:var(--green);background:var(--mint-soft)}
+  .pill.WARN{color:var(--amber);background:#f9efd9}
+  .pill.FAIL{color:var(--red);background:#f9e0e1}
+  .ok::before{content:"✓ ";color:var(--green);font-weight:700}
+  .no::before{content:"✕ ";color:var(--red);font-weight:700}
+  .wip::before{content:"◑ ";color:var(--amber);font-weight:700}
+  .step{display:flex;gap:14px;margin:14px 0}
+  .step .n{flex:none;width:28px;height:28px;border-radius:9px;background:var(--forest);color:#fff;display:grid;place-items:center;font-family:var(--head);font-weight:600;font-size:.85rem}
+  .step .b{flex:1}
+  .step .b b{font-family:var(--head)}
+  .filetree{font:13px/1.7 ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .verdict-demo{border-radius:12px;padding:12px 16px;margin:12px 0;font-family:var(--head);font-weight:600}
+  .verdict-demo.REJECT{background:#f9e0e1;color:var(--red)}
+  .caption{color:var(--muted);font-size:.82rem;margin:4px 0 0}
+  .toc{columns:2;gap:24px;font-size:.92rem;margin:8px 0 0}
+  @media(max-width:600px){.toc{columns:1}}
+
+  /* ---------- animated workflow diagram ---------- */
+  .wf{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 20px 16px;margin:16px 0;box-shadow:0 6px 20px rgba(16,43,34,.05)}
+  .wf-row{display:flex;gap:14px}
+  .wf-rail{display:flex;flex-direction:column;align-items:center;width:36px;flex:none}
+  .wf-badge{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-family:var(--head);
+    font-weight:700;font-size:.92rem;background:var(--line);color:var(--muted);transition:.35s;flex:none;z-index:1}
+  .wf-line{flex:1;width:3px;background:var(--line);position:relative;overflow:hidden;border-radius:2px;min-height:14px}
+  .wf-line:after{content:"";position:absolute;left:0;right:0;top:-45%;height:45%;
+    background:linear-gradient(var(--mint),transparent);opacity:0}
+  .wf-card{flex:1;border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:12px;transition:.35s;background:var(--bg)}
+  .wf-card h4{margin:0;font-family:var(--head);font-size:.98rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .wf-card p{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
+  .wf-tag{font-family:var(--head);font-size:.6rem;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.03em;white-space:nowrap}
+  .wf-tag.llm{background:var(--purple-soft);color:var(--purple)}
+  .wf-tag.det{background:var(--mint-soft);color:var(--green)}
+  .wf-tag.io{background:var(--line);color:var(--muted)}
+  .wf-row.on .wf-badge{background:var(--mint);color:#06281a;transform:scale(1.14);box-shadow:0 0 0 6px var(--mint-soft)}
+  .wf-row.on .wf-card{border-color:var(--mint);background:var(--panel);box-shadow:0 8px 20px rgba(69,211,127,.18);transform:translateX(3px)}
+  .wf-row.done .wf-badge{background:var(--green);color:#fff}
+  .wf-row.on .wf-line:after{animation:wfflow 1s linear infinite;opacity:1}
+  @keyframes wfflow{from{top:-45%}to{top:115%}}
+  .wf-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  .wf-btn{font-family:var(--head);font-weight:600;font-size:.82rem;border:1px solid var(--line-strong);
+    background:var(--panel);color:var(--ink);border-radius:9px;padding:7px 15px;cursor:pointer;transition:.15s}
+  .wf-btn:hover{border-color:var(--mint);color:var(--green)}
+  .wf-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.74rem;color:var(--muted);margin-left:auto}
+  .wf-legend span{display:inline-flex;align-items:center;gap:6px}
+  .ld{width:10px;height:10px;border-radius:3px}
+
+  /* ---------- decision diagram ---------- */
+  .decide{display:flex;flex-direction:column;gap:11px;margin:16px 0}
+  .drow{display:grid;grid-template-columns:96px 1fr 112px;gap:12px;align-items:center}
+  @media(max-width:520px){.drow{grid-template-columns:84px 1fr 96px}}
+  .flowline{height:3px;border-radius:2px;background:var(--line);position:relative;overflow:hidden}
+  .flowline:after{content:"";position:absolute;top:0;bottom:0;width:32%;left:-32%;
+    background:linear-gradient(90deg,transparent,var(--mint),transparent);animation:wfslide 2.2s linear infinite}
+  @keyframes wfslide{to{left:132%}}
+  .chip-v{font-family:var(--head);font-weight:700;font-size:.8rem;text-align:center;padding:8px 10px;border-radius:9px}
+  .chip-v.approve{background:var(--mint-soft);color:var(--green)}
+  .chip-v.review{background:#f9efd9;color:var(--amber)}
+  .chip-v.reject{background:#f9e0e1;color:var(--red)}
+  @media (prefers-reduced-motion:reduce){.wf-row.on .wf-line:after,.flowline:after{animation:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <img alt="Assetora" src="/static/assetora-logo.png">
+  <span class="ops-label">· Ops</span>
+</header>
+<div class="wrap">
+  <p class="back"><a href="/">← back to the app</a></p>
+  <h1>How the Onboarding Agent works</h1>
+  <p class="lead">Everything in one place — what this is, what was built, the actual code, and an honest list of what works and what doesn't. Project 4 from the Assetora AI ideas list.</p>
+
+  <div class="lede-box">
+    <b>In one sentence:</b> you drop in a trust deed, the AI <b>reads it</b>, then a <b>LangGraph workflow verifies it</b> stage by stage — ABN, name + date-of-birth match, sanctions — and hands your ops team a pass/warn/fail KYC checklist they can approve. It runs locally on <code>localhost:4455</code> with a single Groq (or Gemini) API key.
+  </div>
+
+  <p style="margin-top:14px"><b>On this page</b></p>
+  <div class="toc">
+    1 · The problem<br>
+    2 · What was built (the journey)<br>
+    3 · The pipeline, step by step<br>
+    4 · The code, file by file<br>
+    5 · The two test cases + real results<br>
+    6 · ✓ What works / ✕ what doesn't<br>
+    7 · Why it's built this way<br>
+    8 · Run it yourself
+  </div>
+
+  <h2 id="s1">1 · The problem</h2>
+  <p>When an SMSF or family trust wants to invest, someone in ops has to <b>read the trust deed</b> (often 2–100+ pages), pull out the fund
+     name, ABN, trustee and members, <b>cross-check</b> those names against uploaded ID documents, confirm the
+     <b>ABN is real and active</b> on the government register, and <b>screen everyone</b> against sanctions / PEP lists. It's slow, repetitive, and easy to
+     miss a detail — exactly the kind of first-pass review an AI agent can do while a human keeps the final sign-off.</p>
+
+  <h2 id="s2">2 · What was built (the journey)</h2>
+  <p>This came together in a few passes, which is worth knowing because the structure reflects it:</p>
+  <div class="step"><div class="n">1</div><div class="b"><b>A working backend first.</b> A FastAPI server + an AI pipeline — LLM extraction feeding a LangGraph verification workflow — provider-agnostic so a single API key is all you need.</div></div>
+  <div class="step"><div class="n">2</div><div class="b"><b>Document upload.</b> Added drag-and-drop so a real PDF / DOCX / TXT deed can be dropped in; the text is extracted server-side.</div></div>
+  <div class="step"><div class="n">3</div><div class="b"><b>Assetora branding.</b> The colours (forest green <code>#102b22</code>, mint <code>#45d37f</code>), the <b>Chillax</b> + <b>Switzer</b> fonts, the real logo and a matching favicon were pulled from assetora.com so it looks native to the platform.</div></div>
+  <div class="step"><div class="n">4</div><div class="b"><b>End-to-end testing.</b> Wired in a real Groq key, built two mock deeds (a clean one and one designed to fail), and ran the whole thing through — fixing a decommissioned model along the way (see §5).</div></div>
+
+  <h2 id="s3">3 · The pipeline, step by step</h2>
+  <p>Extraction is one LLM step. <b>Verification is a proper workflow</b> — a LangGraph state machine that runs four
+     named stages in order, each doing one job and logging what it checked:</p>
+  <div class="wf" id="wfdiagram">
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">▸</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>Deed + ID documents <span class="wf-tag io">input</span></h4>
+        <p>A trust / SMSF deed (PDF, DOCX or TXT) and the uploaded ID details.</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">1</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>Extract <span class="wf-tag llm">LLM</span></h4>
+        <p>Reads the messy deed into clean JSON — entity, ABN, trustee, and each member <b>with their date of birth</b>.</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">2</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>verify_entity <span class="wf-tag det">deterministic</span></h4>
+        <p>Is the ABN real and <b>active</b>? Does the registered name match the deed?</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">3</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>match_identity <span class="wf-tag det">deterministic</span></h4>
+        <p>For each member, find the matching ID and check <b>name</b> <i>and</i> <b>date of birth</b>.</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">4</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>screen <span class="wf-tag det">deterministic</span></h4>
+        <p>Run every member and the trustee against the sanctions / PEP watch list.</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">5</div><div class="wf-line"></div></div>
+      <div class="wf-card"><h4>decide <span class="wf-tag llm">LLM</span></h4>
+        <p>Roll the checks into a verdict (rule below) and write a one-line recommendation.</p></div>
+    </div>
+    <div class="wf-row">
+      <div class="wf-rail"><div class="wf-badge">✓</div></div>
+      <div class="wf-card"><h4>KYC checklist <span class="wf-tag io">output</span></h4>
+        <p>PASS / WARN / FAIL per item, an APPROVE / REVIEW / REJECT verdict, for a human to approve.</p></div>
+    </div>
+    <div class="wf-foot">
+      <button class="wf-btn" id="wfplay">▶ Play the flow</button>
+      <span class="wf-legend">
+        <span><i class="ld" style="background:var(--purple)"></i>LLM step</span>
+        <span><i class="ld" style="background:var(--mint)"></i>deterministic check</span>
+      </span>
+    </div>
+  </div>
+
+  <p>The last node applies one simple rule to the collected checks:</p>
+  <div class="decide">
+    <div class="drow"><span class="pill PASS">all PASS</span><span class="flowline"></span><span class="chip-v approve">APPROVE</span></div>
+    <div class="drow"><span class="pill WARN">any WARN</span><span class="flowline"></span><span class="chip-v review">REVIEW</span></div>
+    <div class="drow"><span class="pill FAIL">any FAIL</span><span class="flowline"></span><span class="chip-v reject">REJECT</span></div>
+  </div>
+
+  <h3>Upload &amp; read <span class="tag">pypdf / python-docx</span></h3>
+  <p>Drop a PDF, DOCX or TXT deed. The backend (<code>extract.py</code>) pulls the text out <b>locally</b> and puts it in
+     the deed box, so you can see and edit exactly what the model will read before running. Nothing leaves your machine except the LLM call itself.</p>
+
+  <h3>① Extraction <span class="tag">LLM · structured output</span></h3>
+  <p>The deed text goes to the model together with a schema (a Pydantic class). The model returns clean, typed JSON —
+     <code>entity_name</code>, <code>abn</code>, <code>trustee</code>, <code>members</code>, and a <code>people</code> list where
+     <b>each member carries their date of birth, normalised to <code>YYYY-MM-DD</code></b>. No brittle regex; the LLM does the reading.</p>
+
+  <h3>②–⑤ The verification workflow <span class="tag">LangGraph state machine</span></h3>
+  <p>This used to be a single agent that called a few tools — too much of a black box. It's now an <b>explicit pipeline
+     of nodes</b>, each a plain Python function that runs its checks (deterministically) and appends PASS/WARN/FAIL items
+     to a shared state. The checks themselves are deterministic, so the same input always grades the same way; the LLM is
+     saved for the parts it's actually good at (reading the deed, and writing the final recommendation).</p>
+  <table>
+    <tr><th>Node</th><th>What it checks</th><th>Lookups used</th></tr>
+    <tr><td><code>verify_entity</code></td><td>Is the ABN real &amp; <b>active</b>? Does the registered name match the deed?</td><td>abn_lookup, name score</td></tr>
+    <tr><td><code>match_identity</code></td><td>For each member: does an uploaded ID match by <b>name</b> AND by <b>date of birth</b>?</td><td>name score, date match</td></tr>
+    <tr><td><code>screen</code></td><td>Is any member or the trustee on the sanctions / PEP list?</td><td>sanctions screen</td></tr>
+    <tr><td><code>decide</code></td><td>Roll the checks into a verdict: any FAIL → REJECT, any WARN → REVIEW, else APPROVE. LLM writes the one-line recommendation.</td><td>LLM</td></tr>
+  </table>
+  <p>Every step is logged and shown in the app under <b>“Agent trace”</b> — now a true step-by-step record of the workflow.</p>
+  <div class="box accent"><b>Why the date-of-birth check matters.</b> Matching a name alone is weak — an ID can share a name but
+     belong to a different person. The <code>match_identity</code> node cross-checks the <b>deed's DOB against the ID's DOB</b>
+     (tolerant of formats like "2 June 1972" vs "1972-06-02"); a mismatch is a hard FAIL.</div>
+
+  <h2 id="s4">4 · The code, file by file</h2>
+  <p>Six small files. Here's each one with the part that matters.</p>
+
+  <div class="filetree">smsf-onboarding-agent/
+├── <b>app.py</b>         FastAPI server (port 4455)
+├── <b>agent.py</b>       the AI: model picker + verification workflow (LangGraph)
+├── <b>extract.py</b>     PDF / DOCX / TXT → text
+├── <b>mock_data.py</b>   fake ABN register, sanctions list, sample deed
+├── <b>static/</b>        index.html (UI) + this page + logo/favicon
+├── <b>samples/</b>       two ready-made mock deeds (.txt &amp; .pdf)
+├── run.sh · requirements.txt · .env</div>
+
+  <h3>One key, any model — <code>agent.py</code></h3>
+  <p>The whole thing is provider-agnostic. It looks for whichever key you set and builds the matching model:</p>
+  <pre><code>def get_llm():
+    if os.getenv("GROQ_API_KEY"):
+        return ChatGroq(model="openai/gpt-oss-120b",
+                        temperature=0, max_retries=6)
+    if os.getenv("GEMINI_API_KEY"):
+        return ChatGoogleGenerativeAI(model="gemini-2.0-flash",
+                                      temperature=0)
+    raise RuntimeError("No API key found...")</code></pre>
+  <p class="caption"><code>max_retries=6</code> was added so the free Groq tier's per-minute token cap doesn't crash a run — it rides out the occasional "429 too many requests".</p>
+
+  <h3>A workflow node — <code>agent.py</code></h3>
+  <p>Each stage is a plain function that takes the shared <code>state</code>, runs its checks, and appends results. Here's
+     the date-of-birth part of <code>match_identity</code> — notice the verdict is decided in Python, not by the LLM:</p>
+  <pre><code>d1, d2 = _parse_date(deed_dob), _parse_date(id_dob)
+<span class="k">if</span> d1 == d2:
+    add(state, f<span class="k">"Date of birth — {name}"</span>, <span class="k">"PASS"</span>,
+        f<span class="k">"Deed DOB matches the ID ({d1})."</span>)
+<span class="k">else</span>:
+    add(state, f<span class="k">"Date of birth — {name}"</span>, <span class="k">"FAIL"</span>,
+        f<span class="k">"Deed DOB {d1} does not match the ID ({d2})."</span>)</code></pre>
+
+  <h3>Wiring the workflow — <code>agent.py</code></h3>
+  <p>The nodes are joined into a <b>LangGraph</b> state machine that runs them in order:</p>
+  <pre><code>g = StateGraph(VerifyState)
+g.add_node(<span class="k">"verify_entity"</span>, node_verify_entity)
+g.add_node(<span class="k">"match_identity"</span>, node_match_identity)
+g.add_node(<span class="k">"screen"</span>, node_screen)
+g.add_node(<span class="k">"decide"</span>, node_decide)
+g.add_edge(START, <span class="k">"verify_entity"</span>)
+g.add_edge(<span class="k">"verify_entity"</span>, <span class="k">"match_identity"</span>)
+g.add_edge(<span class="k">"match_identity"</span>, <span class="k">"screen"</span>)
+g.add_edge(<span class="k">"screen"</span>, <span class="k">"decide"</span>)
+g.add_edge(<span class="k">"decide"</span>, END)
+verify_workflow = g.compile()</code></pre>
+  <p class="caption">Same LangGraph building blocks as the data_ai_pipeline project — nodes, edges, a shared state dict. The full run is: LLM <b>extract</b> → <code>verify_workflow.invoke(...)</code>.</p>
+
+  <h3>The upload endpoint — <code>app.py</code></h3>
+  <pre><code>@app.post("/api/upload")
+async def upload(file: UploadFile = File(...)):
+    data = await file.read()
+    text = text_from_upload(file.filename, data)  # extract.py
+    return {"filename": file.filename,
+            "chars": len(text), "text": text}</code></pre>
+
+  <h3>The "source of truth" — <code>mock_data.py</code></h3>
+  <p>So the demo runs offline and gives the same answer every time, the ABN register and sanctions list are small Python dicts:</p>
+  <pre><code>ABN_REGISTRY = {
+  "53004085616": {"entity_name": "Smith Family Super Fund",
+                  "status": "Active",  ...},
+  "12345678901": {"entity_name": "Jones Family Trust",
+                  "status": "Cancelled", ...},   # fails KYC
+}
+SANCTIONS = ["ivan petrov", "global shell holdings", ...]</code></pre>
+  <p class="caption">In production these two functions become real API calls (ABR + a screening vendor) — <b>nothing else in the pipeline changes.</b></p>
+
+  <h2 id="s5">5 · Test cases + real results</h2>
+  <p>Mock deeds live in <code>samples/</code> (each as both <code>.txt</code> and <code>.pdf</code>), run end-to-end through Groq <code>openai/gpt-oss-120b</code> with the workflow above.</p>
+
+  <h3>Case A — Smith Family Super Fund <span class="pill" style="background:#f9efd9;color:var(--amber)">name mismatch</span></h3>
+  <p>Valid active ABN and correct DOBs, but the deed says <b>Mary Elizabeth Smith</b> while her ID reads <b>Mary E. Smyth</b>.
+     The workflow passes everything except the weak name match → one WARN → overall <b>REVIEW</b>:</p>
+  <div class="verdict-demo" style="background:#f9efd9;color:var(--amber)">⚠ REVIEW — request extra ID for Mary to clear the weak name match</div>
+  <table>
+    <tr><td>ABN verification — active &amp; name matches</td><td><span class="pill PASS">PASS</span></td></tr>
+    <tr><td>Name &amp; DOB — John Andrew Smith</td><td><span class="pill PASS">PASS</span></td></tr>
+    <tr><td>Name match — Mary Elizabeth Smith (weak, "Smyth")</td><td><span class="pill WARN">WARN</span></td></tr>
+    <tr><td>Date of birth — Mary Elizabeth Smith (matches)</td><td><span class="pill PASS">PASS</span></td></tr>
+    <tr><td>Sanctions — all clear</td><td><span class="pill PASS">PASS</span></td></tr>
+  </table>
+
+  <h3>Case A′ — same deed, a deliberately wrong DOB <span class="pill" style="background:#f9e0e1;color:var(--red)">DOB mismatch</span></h3>
+  <p>Put a wrong birth date on John's ID (deed <code>1972-06-02</code> vs ID <code>1990-01-01</code>). The <code>match_identity</code>
+     node's date check catches it — a mismatch is a hard FAIL → overall <b>REJECT</b>. (Before this fix, a wrong DOB slipped through entirely.)</p>
+  <div class="verdict-demo REJECT">✕ REJECT — deed DOB 1972-06-02 does not match the ID (1990-01-01)</div>
+
+  <h3>Case B — Jones Family Trust <span class="pill" style="background:#f9e0e1;color:var(--red)">hard fail</span></h3>
+  <p>A <b>cancelled</b> ABN and a beneficiary (<b>Ivan Petrov</b>) on the watch list. Result: <b>REJECT</b>:</p>
+  <table>
+    <tr><td>ABN status — <b>Cancelled</b></td><td><span class="pill FAIL">FAIL</span></td></tr>
+    <tr><td>Ivan Petrov — name matches, but <b>sanctions HIT</b></td><td><span class="pill FAIL">FAIL</span></td></tr>
+    <tr><td>Sarah Jane Jones — clear</td><td><span class="pill PASS">PASS</span></td></tr>
+  </table>
+  <p class="caption">More sample deeds (Nguyen SMSF → APPROVE, Patel &amp; Blackwood trusts, O'Connor → REJECT) are in <code>samples/</code>.</p>
+
+  <h3>The one thing that broke (and the fix)</h3>
+  <p>The first test failed with <code>model_not_found</code>: Groq had <b>decommissioned</b> the default model (<code>llama-3.3-70b-versatile</code>). The fix was to query the key for its live model list and switch the default to <code>openai/gpt-oss-120b</code>. Good reminder that hosted model names drift — the provider-agnostic design made this a one-line change.</p>
+
+  <h2 id="s6">6 · What works / what doesn't</h2>
+  <div class="panel">
+    <b>✓ Works (tested end-to-end)</b>
+    <ul style="margin:8px 0 0">
+      <li class="ok">Full run on Groq <code>gpt-oss-120b</code> — LLM extract → LangGraph verification workflow</li>
+      <li class="ok"><b>4-stage workflow</b> (verify entity → match identity → screen → decide), each step logged in the UI trace</li>
+      <li class="ok"><b>Identity = name AND date of birth</b> — a wrong DOB is now caught (it used to slip through)</li>
+      <li class="ok"><b>Deterministic verdicts</b> — the same input always grades the same PASS/WARN/FAIL</li>
+      <li class="ok">Document upload — verified with real <b>PDF, DOCX and TXT</b> files</li>
+      <li class="ok">All three verdict states observed (APPROVE / REVIEW / REJECT)</li>
+      <li class="ok">Branded UI, real logo + favicon; one-key provider switch (Groq / Gemini)</li>
+      <li class="ok">Graceful errors (no key, empty file, bad JSON) surfaced in the UI</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <b>✕ Doesn't / limits (by design, for a demo)</b>
+    <ul style="margin:8px 0 0">
+      <li class="no"><b>Scanned / image-only PDFs</b> — no OCR, so a photo of a deed won't extract</li>
+      <li class="wip"><b>Gemini path is written but untested</b> — only the Groq key was available</li>
+      <li class="wip"><b>Free Groq tier ~8k tokens/min</b> — several runs back-to-back can briefly rate-limit (retries soften this)</li>
+      <li class="no"><b>ABN &amp; sanctions are mock data</b>, not live government/vendor APIs</li>
+      <li class="no"><b>ID details are typed in</b> — OCR of actual ID scans isn't built</li>
+      <li class="no"><b>Name/DOB matching is still simple</b> — fuzzy string + exact date; no transliteration, nicknames, or document-authenticity checks</li>
+      <li class="no"><b>No auth, database, or audit log</b> — nothing is saved between runs</li>
+      <li class="no"><b>Not production-hardened</b> — no real rate limiting, no retry queue, 10 MB upload cap</li>
+    </ul>
+  </div>
+
+  <h2 id="s7">7 · Why it's built this way</h2>
+  <div class="panel accent"><b>A workflow, not a black box.</b> Verification is an explicit LangGraph pipeline of named stages, so you can see exactly what ran and in what order. Adding a fifth check is just one more node and one more edge.</div>
+  <div class="panel accent"><b>Deterministic where it counts.</b> The checks are plain Python, so verdicts are repeatable and auditable; the LLM is reserved for reading the deed and writing the recommendation — the parts it's genuinely good at.</div>
+  <div class="panel accent"><b>Defence in depth for identity.</b> A name alone is weak proof; matching name <i>and</i> date of birth makes a stolen-name ID much harder to pass. More signals (address, document number) would slot in as extra checks in the same node.</div>
+  <div class="panel accent"><b>Human-in-the-loop.</b> The output is a <i>checklist for a person to approve</i>, never an automatic decision — the right posture for anything KYC / compliance.</div>
+  <div class="panel accent"><b>One key, any model.</b> Provider-agnostic, so you're not locked to a vendor and model-name churn is a one-line fix (as §5 showed).</div>
+
+  <h2 id="s8">8 · Run it yourself</h2>
+  <pre><code>cd smsf-onboarding-agent
+cp .env.example .env     # paste ONE key: GROQ_API_KEY or GEMINI_API_KEY
+./run.sh                 # → http://localhost:4455</code></pre>
+  <p>Then click <b>Load sample case → Run</b>, or drag a file from <code>samples/</code> onto the dropzone. <code>run.sh</code> builds the virtualenv and installs everything the first time.</p>
+
+  <p class="back" style="margin-top:28px"><a href="/">← back to the app</a></p>
+</div>
+<script>
+(function(){
+  var wf=document.getElementById('wfdiagram');
+  if(!wf) return;
+  var rows=[].slice.call(wf.querySelectorAll('.wf-row'));
+  var timer=null;
+  function reset(){rows.forEach(function(r){r.classList.remove('on','done');});}
+  function play(){
+    reset();clearInterval(timer);var i=0;
+    function step(){
+      if(i>0){rows[i-1].classList.remove('on');rows[i-1].classList.add('done');}
+      if(i<rows.length){rows[i].classList.add('on');i++;}
+      else{clearInterval(timer);}
+    }
+    step();timer=setInterval(step,1000);
+  }
+  document.getElementById('wfplay').addEventListener('click',play);
+  // auto-play once when the diagram scrolls into view
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){if(e.isIntersecting){play();io.disconnect();}});
+    },{threshold:0.35});
+    io.observe(wf);
+  } else { play(); }
+})();
+</script>
+</body>
+</html>

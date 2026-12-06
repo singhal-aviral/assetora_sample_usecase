@@ -1,0 +1,17 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+python-dotenv==1.0.1
+pydantic==2.10.4
+python-multipart==0.0.20
+
+# document text extraction (deed uploads)
+pypdf==5.1.0
+python-docx==1.1.2
+
+# agent framework
+langchain-core==0.3.29
+langgraph==0.2.61
+
+# model providers (only the one whose key you set is actually used)
+langchain-groq==0.2.3
+langchain-google-genai==2.0.8
