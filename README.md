@@ -1,6 +1,7 @@
-# SMSF / Trust Onboarding Agent
+# Onboarding KYC Agent
 
-Project 4 from the Assetora ideas list, built as a tiny, honest demo.
+The KYC / verification gate of SMSF & trust onboarding — Project 4 from the
+Assetora ideas list, built as a tiny, honest demo.
 
 Paste a trust deed → an **AI agent** extracts the entity, verifies the ABN,
 fuzzy-matches names to uploaded IDs, screens for sanctions, and returns a

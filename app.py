@@ -18,7 +18,7 @@ from agent import run_pipeline, active_provider, extract_id_fields  # noqa: E402
 from extract import text_from_upload                      # noqa: E402
 from mock_data import SAMPLE_DEED, SAMPLE_IDS            # noqa: E402
 
-app = FastAPI(title="SMSF / Trust Onboarding Agent")
+app = FastAPI(title="Onboarding KYC Agent")
 
 HERE = Path(__file__).parent
 STATIC = HERE / "static"
