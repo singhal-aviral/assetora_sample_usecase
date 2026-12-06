@@ -23,6 +23,7 @@ Swap the model by setting ONE env var: GROQ_API_KEY or GEMINI_API_KEY.
 
 import os
 import json
+import re
 from datetime import datetime
 from difflib import SequenceMatcher
 from typing import List, Optional, TypedDict
@@ -129,13 +130,17 @@ def _sanctions_hit(name: str) -> bool:
 
 
 _DATE_FORMATS = [
-    "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
+    "%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%d.%m.%Y",
     "%d %B %Y", "%d %b %Y", "%B %d %Y", "%B %d, %Y", "%b %d %Y", "%b %d, %Y",
 ]
 
 
 def _parse_date(s: str):
+    """Parse a date written in many common formats; tolerant of ordinals
+    ('19th April 1973') and commas. Returns a date, or None if unreadable."""
     s = (s or "").strip().replace(",", "")
+    s = re.sub(r"(\d+)(st|nd|rd|th)\b", r"\1", s, flags=re.I)  # 19th -> 19
+    s = re.sub(r"\s+", " ", s)
     for fmt in _DATE_FORMATS:
         try:
             return datetime.strptime(s, fmt).date()
@@ -193,14 +198,25 @@ def _people(entity: dict) -> list:
     return people
 
 
-def _best_id(name: str, id_docs: list):
-    """Find the uploaded ID whose name best matches this person."""
-    best, best_score = None, -1
-    for d in id_docs:
-        s = _name_score(name, d.get("full_name", ""))
-        if s > best_score:
-            best, best_score = d, s
-    return best, best_score
+def _assign_ids(people: list, id_docs: list) -> dict:
+    """Pair each deed person to at most ONE uploaded ID (1:1), greedily by best
+    name score. This stops two same-surname members (e.g. two Blackwoods) from
+    both grabbing the same ID — a member with no ID left is reported as missing,
+    instead of being falsely compared against someone else's ID.
+    Returns {person_index: (id_index, score)} for matched people only."""
+    pairs = []
+    for pi, p in enumerate(people):
+        for di, d in enumerate(id_docs):
+            pairs.append((_name_score(p.get("name", ""), d.get("full_name", "")), pi, di))
+    pairs.sort(reverse=True)  # strongest matches claimed first
+    taken_p, taken_d, assigned = set(), set(), {}
+    for score, pi, di in pairs:
+        if pi in taken_p or di in taken_d:
+            continue
+        assigned[pi] = (di, score)
+        taken_p.add(pi)
+        taken_d.add(di)
+    return assigned
 
 
 # ---- Node 1: verify the entity + its ABN ----------------------------------
@@ -235,30 +251,37 @@ def node_verify_entity(state: VerifyState) -> VerifyState:
 # ---- Node 2: match each member to an uploaded ID (name + DOB) --------------
 def node_match_identity(state: VerifyState) -> VerifyState:
     e, ids = state["entity"], state["id_docs"]
-    for p in _people(e):
-        name, deed_dob = p.get("name", ""), p.get("dob")
-        best, score = _best_id(name, ids)
-        _log(state, "name_similarity",
-             {"deed": name, "id": best.get("full_name") if best else None},
-             f"{score}/100" if best else "no IDs uploaded")
+    people = _people(e)
+    assigned = _assign_ids(people, ids)
 
-        if best is None:
-            _add(state, f"Identity — {name}", "FAIL", "No uploaded ID for this member.")
+    for pi, p in enumerate(people):
+        name, deed_dob = p.get("name", ""), p.get("dob")
+
+        # No ID left for this member → say so clearly (don't compare to someone else's)
+        if pi not in assigned:
+            _log(state, "name_similarity", {"deed": name, "id": None}, "no matching ID")
+            _add(state, f"Identity — {name}", "FAIL",
+                 "No ID document was provided for this member — add one ID per member of the deed.")
             continue
+
+        di, score = assigned[pi]
+        doc = ids[di]
+        _log(state, "name_similarity",
+             {"deed": name, "id": doc.get("full_name")}, f"{score}/100")
 
         # (a) name match
         if score >= 85:
             _add(state, f"Name match — {name}", "PASS",
-                 f"Deed name matches ID '{best['full_name']}' ({score}%).")
+                 f"Deed name matches ID '{doc['full_name']}' ({score}%).")
         elif score >= 60:
             _add(state, f"Name match — {name}", "WARN",
-                 f"Only a weak match to ID '{best['full_name']}' ({score}%).")
+                 f"Weak match to ID '{doc['full_name']}' ({score}%) — please verify.")
         else:
             _add(state, f"Name match — {name}", "FAIL",
-                 f"No ID convincingly matches this member (best {score}%).")
+                 f"No ID matches this member; closest was '{doc['full_name']}' ({score}%).")
 
-        # (b) date-of-birth match
-        id_dob = best.get("dob")
+        # (b) date-of-birth match — only against this member's own assigned ID
+        id_dob = doc.get("dob")
         d1, d2 = _parse_date(deed_dob), _parse_date(id_dob)
         _log(state, "date_match", {"deed_dob": deed_dob, "id_dob": id_dob},
              (f"deed={d1}, id={d2}" if d1 and d2 else "unparseable"))
@@ -267,10 +290,10 @@ def node_match_identity(state: VerifyState) -> VerifyState:
                  "No date of birth stated in the deed to check against.")
         elif not id_dob:
             _add(state, f"Date of birth — {name}", "WARN",
-                 "No date of birth on the uploaded ID.")
+                 "No date of birth was entered on the uploaded ID.")
         elif d1 is None or d2 is None:
             _add(state, f"Date of birth — {name}", "WARN",
-                 f"Could not parse a date of birth (deed='{deed_dob}', ID='{id_dob}').")
+                 f"Could not read a date of birth (deed='{deed_dob}', ID='{id_dob}').")
         elif d1 == d2:
             _add(state, f"Date of birth — {name}", "PASS",
                  f"Deed DOB matches the ID ({d1.isoformat()}).")
