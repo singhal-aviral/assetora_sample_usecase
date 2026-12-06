@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 load_dotenv()  # read GROQ_API_KEY / GEMINI_API_KEY from .env
 
-from agent import run_pipeline, active_provider          # noqa: E402
+from agent import run_pipeline, active_provider, extract_id_fields  # noqa: E402
 from extract import text_from_upload                      # noqa: E402
 from mock_data import SAMPLE_DEED, SAMPLE_IDS            # noqa: E402
 
@@ -61,6 +61,25 @@ async def upload(file: UploadFile = File(...)):
             status_code=400,
         )
     return {"filename": file.filename, "chars": len(text), "text": text}
+
+
+@app.post("/api/extract-id")
+async def extract_id(file: UploadFile = File(...)):
+    """Read an uploaded ID document and return {doc_type, full_name, dob}
+    so the UI can auto-populate an identity row."""
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        return JSONResponse({"error": "File too large (max 10 MB)."}, status_code=400)
+    try:
+        text = text_from_upload(file.filename, data)
+        if not text.strip():
+            return JSONResponse(
+                {"error": "No text found (a photo/scan would need a vision model)."},
+                status_code=400,
+            )
+        return extract_id_fields(text)
+    except Exception as e:
+        return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=500)
 
 
 @app.post("/api/review")

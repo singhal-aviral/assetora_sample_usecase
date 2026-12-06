@@ -78,6 +78,15 @@
   .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.78rem;margin:14px 0 2px;font-family:var(--head);font-weight:500}
   .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 
+  /* id upload */
+  .iddrop{display:flex;align-items:center;gap:11px;border:1.5px dashed var(--line-strong);border-radius:11px;
+    padding:12px 14px;cursor:pointer;transition:.15s;background:#fafcfb;font-size:.86rem;color:var(--ink)}
+  .iddrop:hover,.iddrop.drag{border-color:var(--mint);background:var(--mint-soft)}
+  .iddrop svg{width:26px;height:26px;color:var(--green);flex:none}
+  .iddrop b{font-family:var(--head);font-weight:600}
+  @keyframes idflash{0%{background:var(--mint-soft)}100%{background:transparent}}
+  .idrow.flash input,.idrow.flash select{animation:idflash 1.6s ease-out}
+
   /* id rows */
   .idrow{display:grid;grid-template-columns:1.1fr 1.4fr 1fr 28px;gap:8px;margin-bottom:8px;align-items:center}
   .idrow input,.idrow select{width:100%;border:1px solid var(--line-strong);border-radius:9px;padding:8px 9px;font-family:var(--body);font-size:.85rem;background:#fff;color:var(--ink)}
@@ -188,7 +197,13 @@
     <!-- IDS -->
     <div class="card">
       <h2><span class="step-no">2</span>Identity documents</h2>
-      <p class="sub"><b>Add one row per member named in the deed.</b> What the uploaded ID scans say — in production these come from OCR.</p>
+      <p class="sub"><b>Add one row per member named in the deed.</b> Upload an ID below and AI fills the row, or type it in.</p>
+      <div class="iddrop" id="iddrop">
+        <input type="file" id="idfile" accept=".pdf,.docx,.txt,.md" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h3M15 12h3M7 16h10"/></svg>
+        <span><b>Upload a passport / licence</b> — AI reads the name &amp; date of birth and fills a row</span>
+      </div>
+      <div id="idstatus" class="muted" style="font-size:.8rem;min-height:18px;margin:6px 0 10px"></div>
       <div class="rowhdr"><span>Document</span><span>Full name on ID</span><span>Date of birth</span><span></span></div>
       <div id="idrows"></div>
       <span class="addrow" id="addrow">+ Add ID document</span>
@@ -237,6 +252,7 @@ function addRow(v={}){
     <span class="del" title="remove">✕</span>`;
   row.querySelector('.del').onclick=()=>row.remove();
   idrows.appendChild(row);
+  return row;
 }
 function readRows(){return [...idrows.querySelectorAll('.idrow')].map(r=>{
   const [sel,n,d]=r.querySelectorAll('select,input');
@@ -244,6 +260,32 @@ function readRows(){return [...idrows.querySelectorAll('.idrow')].map(r=>{
 }).filter(x=>x.full_name);}
 $('#addrow').onclick=()=>addRow();
 addRow();
+
+/* ---- ID document upload → AI extracts name + DOB → fills a row ---- */
+const iddrop=$('#iddrop'),idfile=$('#idfile'),idstatus=$('#idstatus');
+iddrop.onclick=()=>idfile.click();
+['dragenter','dragover'].forEach(e=>iddrop.addEventListener(e,ev=>{ev.preventDefault();iddrop.classList.add('drag');}));
+['dragleave','drop'].forEach(e=>iddrop.addEventListener(e,ev=>{ev.preventDefault();iddrop.classList.remove('drag');}));
+iddrop.addEventListener('drop',ev=>{if(ev.dataTransfer.files[0])extractId(ev.dataTransfer.files[0]);});
+idfile.onchange=()=>{if(idfile.files[0])extractId(idfile.files[0]);};
+
+async function extractId(file){
+  idstatus.innerHTML='<span class="spin"></span> reading '+esc(file.name)+'…';
+  const fd=new FormData();fd.append('file',file);
+  try{
+    const r=await fetch('/api/extract-id',{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.error){idstatus.textContent='⚠ '+d.error;return;}
+    // reuse the first empty row if there is one, else add a new one
+    let row=[...idrows.querySelectorAll('.idrow')].find(r=>!r.querySelector('input').value.trim());
+    if(row){const[sel,n,dob]=row.querySelectorAll('select,input');
+      if(d.doc_type)sel.value=d.doc_type; n.value=d.full_name||''; dob.value=d.dob||'';}
+    else row=addRow(d);
+    row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash');
+    idstatus.innerHTML='✅ extracted <b>'+esc(d.full_name||'?')+'</b> · DOB '+esc(d.dob||'?')+' — check it, then Run';
+  }catch(e){idstatus.textContent='extraction failed';}
+  finally{idfile.value='';}
+}
 
 /* ---- file upload ---- */
 const drop=$('#drop'),fileInput=$('#file');

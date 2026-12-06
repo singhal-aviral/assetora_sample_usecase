@@ -1,0 +1,14 @@
+AUSTRALIAN PASSPORT  /  PASSEPORT
+Type: P        Country Code: AUS        Passport No.: PB7654321
+Surname:        SMITH
+Given Names:    MARY ELIZABETH
+Nationality:    AUSTRALIAN
+Date of Birth:  19 NOV 1975
+Sex:            F
+Place of Birth: MELBOURNE, AUS
+Date of Issue:  08 FEB 2020
+Date of Expiry: 08 FEB 2030
+Authority:      AUSTRALIA
+
+P<AUSSMITH<<MARY<ELIZABETH<<<<<<<<<<<<<<<<<<<
+PB7654321<2AUS7511194F3002085<<<<<<<<<<<<<<06

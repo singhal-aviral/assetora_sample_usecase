@@ -1,0 +1,14 @@
+AUSTRALIAN PASSPORT  /  PASSEPORT
+Type: P        Country Code: AUS        Passport No.: PA1234567
+Surname:        SMITH
+Given Names:    JOHN ANDREW
+Nationality:    AUSTRALIAN
+Date of Birth:  02 JUN 1972
+Sex:            M
+Place of Birth: SYDNEY, AUS
+Date of Issue:  15 MAR 2019
+Date of Expiry: 15 MAR 2029
+Authority:      AUSTRALIA
+
+P<AUSSMITH<<JOHN<ANDREW<<<<<<<<<<<<<<<<<<<<<<
+PA1234567<4AUS7206025M2903155<<<<<<<<<<<<<<04

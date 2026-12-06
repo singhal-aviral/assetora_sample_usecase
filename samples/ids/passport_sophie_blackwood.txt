@@ -1,0 +1,13 @@
+AUSTRALIAN PASSPORT  /  PASSEPORT
+Type: P        Country Code: AUS        Passport No.: PD4445556
+Surname:        BLACKWOOD
+Given Names:    SOPHIE
+Nationality:    AUSTRALIAN
+Date of Birth:  19 APR 1973
+Sex:            F
+Place of Birth: ADELAIDE, AUS
+Date of Expiry: 01 JUN 2028
+Authority:      AUSTRALIA
+
+P<AUSBLACKWOOD<<SOPHIE<<<<<<<<<<<<<<<<<<<<<<<
+PD4445556<8AUS7304195F2806015<<<<<<<<<<<<<<04

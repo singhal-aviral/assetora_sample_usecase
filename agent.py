@@ -106,6 +106,31 @@ class KycResult(BaseModel):
     checks: List[KycCheck] = Field(default_factory=list)
 
 
+class IdDocExtract(BaseModel):
+    """Fields pulled out of an uploaded ID document (passport, licence, etc.)."""
+    doc_type: str = Field(description="Document type: Passport, Driver Licence, or Medicare")
+    full_name: str = Field(description="Full name of the holder, given names then surname")
+    dob: Optional[str] = Field(default=None, description="Date of birth normalised to YYYY-MM-DD")
+
+
+ID_EXTRACT_SYS = (
+    "You read a scanned identity document (passport, driver licence or Medicare "
+    "card) and pull out the holder's details. Combine given names and surname "
+    "into one full name in natural order (e.g. 'JOHN ANDREW' + 'SMITH' -> "
+    "'John Andrew Smith'). NORMALISE the date of birth to YYYY-MM-DD "
+    "(e.g. '02 JUN 1972' -> '1972-06-02'). Pick doc_type from Passport, "
+    "Driver Licence or Medicare. Do not invent values you cannot see."
+)
+
+
+def extract_id_fields(text: str) -> dict:
+    """LLM-extract {doc_type, full_name, dob} from an ID document's text."""
+    out: IdDocExtract = get_llm().with_structured_output(IdDocExtract).invoke(
+        [("system", ID_EXTRACT_SYS), ("user", text)]
+    )
+    return out.model_dump()
+
+
 # ---------------------------------------------------------------------------
 # 3. Low-level checks — the "lookups" the workflow nodes call
 # ---------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+AUSTRALIAN PASSPORT  /  PASSEPORT
+Type: P        Country Code: AUS        Passport No.: PC2223334
+Surname:        BLACKWOOD
+Given Names:    DANIEL
+Nationality:    AUSTRALIAN
+Date of Birth:  07 OCT 1970
+Sex:            M
+Place of Birth: PERTH, AUS
+Date of Expiry: 01 JUN 2028
+Authority:      AUSTRALIA
+
+P<AUSBLACKWOOD<<DANIEL<<<<<<<<<<<<<<<<<<<<<<<
+PC2223334<0AUS7010075M2806015<<<<<<<<<<<<<<02
