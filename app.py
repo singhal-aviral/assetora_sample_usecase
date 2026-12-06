@@ -79,5 +79,8 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 if __name__ == "__main__":
     import uvicorn
+    # Local default is 127.0.0.1:4455. Cloud hosts set $PORT (and need 0.0.0.0),
+    # so HOST/PORT are overridable via env.
+    host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "4455"))
-    uvicorn.run("app:app", host="127.0.0.1", port=port, reload=False)
+    uvicorn.run("app:app", host=host, port=port, reload=False)

@@ -66,6 +66,22 @@ see the agent catch it. Try changing the ABN to `12345678901` (a *cancelled*
 fund) or renaming a member to `Ivan Petrov` to watch the verdict flip to
 REJECT.
 
+## Deploy it (so others can test)
+
+This is a Python/FastAPI backend, so GitHub Pages (static only) won't run it.
+Deploy from this repo to **Render** (free tier) — a `render.yaml` is included:
+
+1. Sign in at https://render.com with GitHub.
+2. **New +** → **Blueprint** → pick `assetora_sample_usecase`.
+3. Render reads `render.yaml`. Click **Apply**.
+4. In the service's **Environment**, add `GROQ_API_KEY` = your Groq key
+   (from https://console.groq.com/keys). Save — it redeploys.
+5. Open the `…onrender.com` URL. Share it; testers click **Load sample case → Run**.
+
+Build: `pip install -r requirements.txt` · Start: `uvicorn app:app --host 0.0.0.0 --port $PORT`.
+Note: the free Groq tier is ~8k tokens/min, so many simultaneous testers may hit
+rate limits. Free Render instances also sleep when idle (first hit is slow).
+
 ## Branding
 
 The UI copies Assetora's design language pulled live from assetora.com — forest
